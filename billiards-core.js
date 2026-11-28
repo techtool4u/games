@@ -237,8 +237,51 @@
       onLeave(){cfg.mode='cpu';sync();newGame()},onDrop(){render()}});
     if(net&&net.join)cfg.mode='net';
     sync();newGame();addEventListener('resize',()=>{o.renderer.resize&&o.renderer.resize();render()});
-    window.onAppBack=()=>{if(!$('overlay').hidden){$('overlay').hidden=true;return true}return false};
+    window.onAppBack=()=>{if(!$('overlay').hidden){$('overlay').hidden=true;return true}if(document.body.classList.contains('fs')){fullScreen(false);return true}return false};
+    fullScreenSetup(()=>{o.renderer.resize&&o.renderer.resize();render()});
     return api}
+  /* ---------- full screen ----------
+   A Full screen button beside New game hides the header, connection bar and rules so the table and the power bar
+   fill a phone's screen; a small ✕ (or Android Back, or Esc) brings them back. Browsers that allow it also go truly
+   full screen. The choice is remembered. */
+  let fsRefit=null;
+  function fullScreen(on){document.body.classList.toggle('fs',on);try{localStorage.setItem('parlor-pool-fs',on?'1':'0')}catch(e){}
+    const d=document,el=d.documentElement,inApp=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+    if(on&&!inApp&&!d.fullscreenElement&&el.requestFullscreen)el.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
+    if(!on&&d.fullscreenElement&&d.exitFullscreen)d.exitFullscreen().catch(()=>{});
+    const b=document.getElementById('fsbtn');if(b)b.setAttribute('aria-pressed',on);
+    // the table is sized from the space left on screen, so measure again once the page has settled
+    [30,250,600].forEach(t=>setTimeout(()=>{scrollTo(0,0);fsRefit&&fsRefit()},t))}
+  function fullScreenSetup(refit){fsRefit=refit;if(document.getElementById('fsbtn'))return;
+    const st=document.createElement('style');st.textContent=`
+body.fs .wrap{max-width:none;min-height:100dvh;padding:4px max(6px,env(safe-area-inset-left,0px)) 6px max(6px,env(safe-area-inset-right,0px));gap:6px;box-sizing:border-box}
+body.fs header,body.fs .panel,body.fs #netbar{display:none!important}
+body.fs .players,body.fs .status{padding-right:46px}
+body.fs .status{min-height:0;font-size:13px;line-height:1.3}
+body.fs .pl{padding:3px 8px}
+.fsx{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));right:calc(6px + env(safe-area-inset-right,0px));z-index:25;width:40px;height:40px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(15,20,17,.78);color:#fff;font:800 17px system-ui,sans-serif;cursor:pointer;display:none;place-items:center;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+body.fs .fsx{display:grid}
+#fsbtn svg{width:16px;height:16px;vertical-align:-3px;margin-right:5px}
+@media (max-height:520px) and (orientation:landscape){
+  body.fs .wrap{grid-template-columns:minmax(0,1fr) minmax(170px,210px);column-gap:8px;padding-top:6px}
+  body.fs .players,body.fs .status{padding-right:0}
+  body.fs .players{margin-top:46px}
+  body.fs .wrap>.table{grid-row:1/span 3}
+  body.fs .pl b{font-size:13.5px}body.fs .pl small{font-size:11px}
+  body.fs .shootbar{grid-template-columns:40px 1fr 40px;gap:6px}body.fs .nudge{width:40px;height:40px}
+  body.fs .power span{font-size:11.5px;white-space:normal;line-height:1.15;padding:0 8px;text-align:center}
+}`;document.head.appendChild(st);
+    const b=document.createElement('button');b.id='fsbtn';b.className='btn';b.type='button';b.setAttribute('aria-pressed','false');
+    b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Full screen';
+    const ng=document.getElementById('newgame');if(ng)ng.parentNode.insertBefore(b,ng);else document.body.appendChild(b);
+    const x=document.createElement('button');x.className='fsx';x.type='button';x.setAttribute('aria-label','Leave full screen');x.textContent='✕';document.body.appendChild(x);
+    b.onclick=()=>fullScreen(!document.body.classList.contains('fs'));x.onclick=()=>fullScreen(false);
+    // leaving the browser's full screen (Esc, a swipe) leaves this mode too
+    document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('fs')&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()))fullScreen(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='f'&&!e.target.closest('input,select,textarea'))fullScreen(!document.body.classList.contains('fs'))});
+    let saved='0';try{saved=localStorage.getItem('parlor-pool-fs')||'0'}catch(e){}
+    // a browser only allows real full screen after a tap, so a remembered choice restores the layout only
+    if(saved==='1'){document.body.classList.add('fs');b.setAttribute('aria-pressed','true');setTimeout(()=>fsRefit&&fsRefit(),60)}}
 
   window.Pool={L,W,R,STEP,POCKETS,RAILS,HEAD,FOOT,COLORS,groupOf,rack,clone,step,simulate,strike,newEvents,judge,targets,think,canPlace,nearestFree,app};
 })();
